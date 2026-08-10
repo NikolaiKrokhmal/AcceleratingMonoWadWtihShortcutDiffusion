@@ -1,20 +1,20 @@
-# CLAUDE.md — `my_implementation`
+# CLAUDE.md — `AcceleratingMonoWadWtihShortcutDiffusion`
 
 ## Dev environment
 
 There is no single local Python env for this package — which one applies depends on where
 you're working:
 
-- **Laptop:** Docker container `ai_ev`, launched via `./run.sh` (from `my_implementation/`).
+- **Laptop:** Docker container `ai_ev`, launched via `./run.sh` (from the repo root).
   Mounts this directory as `/workspace`, sets `PYTHONPATH=/workspace/src`, runs Jupyter Lab on
   `:8888`. One-off commands against an already-running container use
-  `docker exec -w /workspace/my_implementation -e PYTHONPATH=/workspace/my_implementation/src ai_ev <cmd>`.
+  `docker exec -w /workspace -e PYTHONPATH=/workspace/src ai_ev <cmd>`.
   Requires `--shm-size=8g` (already in `run.sh`) — Docker's default 64 MB `/dev/shm` kills
   DataLoader workers (`num_workers>0`) with no traceback otherwise.
 - **Remote (uni HPC):** Apptainer container (not Docker — HPC has no Docker daemon).
   SIF image: `/truenas/sif_images/pytorch_cuda12.6_ngc_conda_vscode.sif`.
   Conda env: `/truenas/home/nikolaik/conda_envs/ai_ev` (bound into the container at `/conda_envs`).
-  Workspace bound at `/workspace`. `PYTHONPATH=/workspace/my_implementation/src` (same as laptop —
+  Workspace bound at `/workspace`. `PYTHONPATH=/workspace/src` (same as laptop —
   no pip-install). `WANDB_MODE=offline` required (compute nodes have no internet).
   Use `run_hpc.sh` to launch training. To get an interactive GPU node first:
   ```

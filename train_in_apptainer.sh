@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run training with Hydra overrides. Meant to be run from an already-active
-# Apptainer shell (conda env activated, cwd = my_implementation) — this script
+# Apptainer shell (conda env activated, cwd = repo root) — this script
 # does NOT enter the container itself, see submit_train.sh for that.
 #
 # Every override below is a `group.key=value` path into configs/ (see

@@ -10,7 +10,7 @@
 
 SIF=/truenas/sif_images/pytorch_cuda12.6_ngc_conda_vscode.sif
 CONDA_ENVS=/truenas/home/nikolaik/conda_envs
-WORKSPACE=/truenas/home/nikolaik/ShortcutMonoWAD
+WORKSPACE="${SLURM_SUBMIT_DIR:-$PWD}"
 
 apptainer exec --nv \
     --bind "$CONDA_ENVS":/conda_envs \
@@ -19,6 +19,6 @@ apptainer exec --nv \
     bash -lc "
       source /opt/conda/etc/profile.d/conda.sh
       conda activate /conda_envs/ai_ev
-      cd /workspace/my_implementation
+      cd /workspace
       ./eval_in_apptainer.sh
     "

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run validation-only (KITTI AP eval) against a trained checkpoint, via scripts/eval.py
 # (MonoWADModule.load_from_checkpoint + trainer.validate — no fit()). Meant to be run
-# from an already-active Apptainer shell (conda env activated, cwd = my_implementation)
+# from an already-active Apptainer shell (conda env activated, cwd = repo root)
 # — this script does NOT enter the container itself, see run_hpc_job.sh for that.
 #
 # IMPORTANT: the component-composition and architecture overrides below must match
