@@ -1,0 +1,27 @@
+# Sealed frozen teacher: its OWN pretrained WC + diffusion copies (never shared with the
+# student's slots — the targets must stay stationary; see ADR 0006). Training-only,
+# no_grad, contributes no loss terms of its own; FrozenTeacher enforces the sealing
+# regardless of the freeze flags here.
+_target_: monowad.models.teacher.FrozenTeacher
+wc:
+  _target_: monowad.models.build.load_component
+  module:
+    _target_: monowad.models.wc.WeatherCodebook
+    codebook_dim: 4096
+    feature_dim: 256
+    channel: 256
+  ckpt: ${paths.ckpt_dir}/wc.pth
+  freeze: true
+diffusion:
+  _target_: monowad.models.build.load_component
+  module:
+    _target_: monowad.models.enhancers.DiffusionEnhancer
+    dim: 64
+    dim_mults: [1, 2, 4]
+    full_attn: [false, false, true]
+    channels: 256
+    flash_attn: true
+    image_size: [36, 160]
+    timesteps: 15
+  ckpt: ${paths.ckpt_dir}/diffusion.pth
+  freeze: true

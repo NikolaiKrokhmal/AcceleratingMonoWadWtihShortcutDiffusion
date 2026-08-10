@@ -1,0 +1,6 @@
+# @package detector
+# Absent WC slot. Only legal with enhancer=none (both enhancers cross-attend to the
+# codebook; MonoWAD refuses the combination at build).
+# The @package header + explicit key are required: a file whose body is just `null`
+# composes to an empty dict {}, not None (Hydra/OmegaConf behavior).
+wc: null

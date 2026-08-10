@@ -1,0 +1,9 @@
+# Weather codebook learned jointly from random init (ckr active).
+_target_: monowad.models.build.load_component
+module:
+  _target_: monowad.models.wc.WeatherCodebook
+  codebook_dim: 4096
+  feature_dim: 256
+  channel: 256
+ckpt: null
+freeze: false

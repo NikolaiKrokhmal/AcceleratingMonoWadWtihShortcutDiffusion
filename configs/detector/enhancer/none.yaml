@@ -1,0 +1,5 @@
+# @package detector
+# Absent enhancer slot: neck features pass through untouched (raw-feature ablation).
+# The @package header + explicit key are required: a file whose body is just `null`
+# composes to an empty dict {}, not None (Hydra/OmegaConf behavior).
+enhancer: null

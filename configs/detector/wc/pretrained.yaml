@@ -1,0 +1,10 @@
+# Weather codebook, warm-started from the pretrained split and trainable (default):
+# ckr stays active and the codebook drifts toward what the student needs.
+_target_: monowad.models.build.load_component
+module:
+  _target_: monowad.models.wc.WeatherCodebook
+  codebook_dim: 4096
+  feature_dim: 256
+  channel: 256
+ckpt: ${paths.ckpt_dir}/wc.pth
+freeze: false

@@ -1,0 +1,11 @@
+# Weather codebook pinned to the pretrained split: frozen, so the student's conditioning
+# stays byte-identical to the teacher's WC for the whole run (ckr is skipped for frozen
+# WCs — removes the expected nonzero distill floor).
+_target_: monowad.models.build.load_component
+module:
+  _target_: monowad.models.wc.WeatherCodebook
+  codebook_dim: 4096
+  feature_dim: 256
+  channel: 256
+ckpt: ${paths.ckpt_dir}/wc.pth
+freeze: true

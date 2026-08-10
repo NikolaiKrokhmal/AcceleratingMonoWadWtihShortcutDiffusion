@@ -1,0 +1,5 @@
+# @package detector
+# No teacher: no distill loss term, no per-step 15-step teacher pass.
+# The @package header + explicit key are required: a file whose body is just `null`
+# composes to an empty dict {}, not None (Hydra/OmegaConf behavior).
+teacher: null

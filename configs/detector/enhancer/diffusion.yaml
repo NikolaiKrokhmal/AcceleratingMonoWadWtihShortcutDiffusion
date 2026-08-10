@@ -1,0 +1,14 @@
+# Legacy 15-step Unet + GaussianDiffusion enhancer, warm-started and trainable.
+# With teacher=none this composes to today's network byte-identically (regression baseline).
+_target_: monowad.models.build.load_component
+module:
+  _target_: monowad.models.enhancers.DiffusionEnhancer
+  dim: 64
+  dim_mults: [1, 2, 4]
+  full_attn: [false, false, true]
+  channels: 256
+  flash_attn: true          # SDPA flash path in the U-Net (needs a GPU)
+  image_size: [36, 160]
+  timesteps: 15
+ckpt: ${paths.ckpt_dir}/diffusion.pth
+freeze: false

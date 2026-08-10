@@ -1,0 +1,17 @@
+# Loss composition: total = Σ weights[k] · losses[k] over whatever terms the active
+# components return. Missing/zero weight = term off; terms from absent components never
+# appear in the dict at all.
+weights:
+  cls: 1.0
+  reg: 1.0                  # depth folds into reg as today; own key later if needed
+  ckr: 1.0
+  wae: 1.0                  # diffusion enhancer only
+  flow: 1.0                 # shortcut enhancer only
+  self_consistency: 1.0
+  distill: 1.0
+
+# Detection warmup: cls/reg forced to 0 (and the detection-stack forward skipped) before
+# detection_start_epoch, then linearly ramped to their configured weights. Pick the epoch
+# empirically from val AP + train/distill on the first run.
+detection_start_epoch: 20
+detection_ramp_epochs: 5

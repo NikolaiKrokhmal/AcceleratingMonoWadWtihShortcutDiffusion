@@ -1,0 +1,23 @@
+# Shortcut flow-matching enhancer (the distillation student): (t, d)-conditioned Unet,
+# flow + d/2-recursion self-consistency losses, distill against the teacher when present.
+# Always trained from scratch (there is no pretrained shortcut net to load).
+_target_: monowad.models.build.load_component
+module:
+  _target_: monowad.models.diffusion.shortcut.ShortcutEnhancer
+  dim: 64
+  dim_mults: [1, 2, 4]      # dim * dim_mults[-1] must equal codebook_dim (asserted)
+  full_attn: [false, false, true]
+  channels: 256
+  attn_heads: 4
+  attn_dim_head: 32
+  resnet_block_groups: 8
+  flash_attn: true
+  codebook_dim: 256
+  max_steps: 16             # M: self-consistency grid, power of two
+  flow_ratio: 0.75          # share of the batch on grounding (d=0) vs consistency, post-warmup
+  flow_ratio_warmup_start: 1.0    # flow_ratio at epoch 0 (all grounding, no self-consistency)
+  flow_ratio_warmup_epochs: 5     # epochs to anneal warmup_start -> flow_ratio; 0 disables
+  steps: 1                  # val-time Euler steps
+  train_steps: 1            # the differentiable rollout (distill loss / head input)
+ckpt: null
+freeze: false

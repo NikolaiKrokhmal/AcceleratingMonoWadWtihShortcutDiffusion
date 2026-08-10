@@ -1,0 +1,37 @@
+# Top-level Hydra config. Composes the groups below; override any from the CLI.
+# Representative slot combinations (see dev_logs/shortcut_modularization_plan.md):
+#   detector/wc=pretrained detector/enhancer=diffusion detector/teacher=none      <- today's net
+#   detector/wc=pretrained detector/enhancer=shortcut  detector/teacher=diffusion <- main experiment
+#   detector/wc=none       detector/enhancer=none      detector/teacher=none      <- raw features
+defaults:
+  - paths: default
+  - data: kitti
+  - detector: monowad
+  - detector/wc: pretrained
+  - detector/enhancer: shortcut
+  - detector/teacher: diffusion
+  - loss: default
+  - optimizer: adam
+  - scheduler: cosine
+  - trainer: default
+  - logger: wandb
+  - callbacks: default
+  - _self_
+
+seed: 42
+
+# Path to a trained Lightning checkpoint (.ckpt) for scripts/eval.py
+# (MonoWADModule.load_from_checkpoint). Unused at train time.
+ckpt_path: null
+
+# KITTI AP validation (on_validation_epoch_end). Writes per-frame KITTI result files
+# then scores AP with the numba evaluator (GPU-only). Disable to run inference-only val.
+eval:
+  enabled: true
+  # KITTI ground-truth label_2 dir. Default points at the KITTI tree under data/
+  # (the Docker mount in run.sh lands it there). Override on the CLI if your tree differs.
+  label_dir: ${paths.root_dir}/data/KITTI/object/training/label_2
+  result_dir: ${paths.output_dir}/kitti_results
+  score_thr: 0.4          # detections below this confidence are not written
+  gpu: 0                  # CUDA device for the rotated-IoU kernels
+  weather_type: clear     # "clear" or "foggy" — which image stream the detector runs on

@@ -1,0 +1,18 @@
+_target_: pytorch_lightning.Trainer
+max_epochs: 120
+accelerator: gpu
+devices: 1
+precision: 32
+gradient_clip_val: 0.1   # legacy clipped_gradient_norm (config/config.py)
+check_val_every_n_epoch: 5
+fast_dev_run: false
+strategy:
+  _target_: pytorch_lightning.strategies.DDPStrategy
+  find_unused_parameters: true
+  # NCCL collective timeout; default is 30min — if one rank ever desyncs again
+  # (crashes/hangs without tearing down the process group), the other rank
+  # self-aborts within this window instead of spinning on the GPU indefinitely.
+  timeout:
+    _target_: datetime.timedelta
+    seconds: 300
+enable_progress_bar: false  # tqdm's per-epoch bar overwrites itself via \r; not useful in batch job logs
