@@ -1,41 +1,82 @@
-# MonoWAD — reimplementation
+# Accelerating MonoWAD with Shortcut Diffusion
 
-## setting up the apptainer for interactive work
-
-srun --partition=shared_a5000 --gres=gpu:2 --cpus-per-task=8 --mem=64G --time=04:00:00 --pty bash
-apptainer shell --nv /truenas/sif_images/pytorch_cuda12.6_ngc_conda_vscode.sif
-source /opt/conda/etc/profile.d/conda.sh
-export PYTHONPATH=/truenas/home/nikolaik/ShortcutMonoWAD/my_implementation/src
-
-
-Weather-Adaptive Diffusion for Robust Monocular 3D Object Detection, reimplemented on
-**Hydra** (config) · **PyTorch Lightning** (training) · **WandB** (logging).
+A reimplementation of **MonoWAD** (Weather-Adaptive Diffusion for Robust Monocular 3D
+Object Detection) on **Hydra** (config) · **PyTorch Lightning** (training) · **WandB**
+(logging) — with its 15-step Gaussian diffusion weather-enhancer replaced by a
+**shortcut / flow-matching model** distilled from the original, cutting the enhancer down
+to a single inference step.
 
 The model is a monocular 3D detector for KITTI that trains on clear/foggy image pairs.
 At inference only the clear image is used; the weather-adaptive diffusion stage enhances
 its neck features during training.
+
+**Headline result:** the shortcut enhancer runs **~2.3–2.4× faster** per frame
+(22.0–22.7 ms vs. ~52.2–52.7 ms) than the original 15-step diffusion enhancer, landing
+within 0.1–0.75 3D-AP points of it on foggy weather (the condition MonoWAD targets), at a
+larger ~1.6–2.1 point cost on clear weather. See [Results](#results) below.
+
+This repo is a reimplementation built on top of the original
+[MonoWAD](https://github.com/visualaikhu/monowad) — see
+[Acknowledgments](#acknowledgments).
+
+---
+
+## Setting up the Apptainer for interactive work
+
+```bash
+srun --partition=shared_a5000 --gres=gpu:2 --cpus-per-task=8 --mem=64G --time=04:00:00 --pty bash
+apptainer shell --nv /truenas/sif_images/pytorch_cuda12.6_ngc_conda_vscode.sif
+source /opt/conda/etc/profile.d/conda.sh
+export PYTHONPATH=$(pwd)/src
+```
 
 ---
 
 ## Repository layout
 
 ```
-my_implementation/
-  configs/            # Hydra config tree (entry point: configs/config.yaml)
-  src/monowad/        # Python package — data, models, LightningModule, eval, utils
-  scripts/            # thin entrypoints (train.py, eval.py, split_checkpoint.py, …)
-  checkpoints/
-    MonoWAD_3D.pth            # original monolithic checkpoint (gitignored)
-    components/               # per-component files produced by split_checkpoint.py
-      backbone_neck.pth
-      wc.pth
-      diffusion.pth
-      detection_stack.pth
-      head.pth
-  data/               # gitignored — KITTI tree + preprocessed HDF5/npy artifacts
-  outputs/            # gitignored — Hydra timestamped run dirs, wandb, Lightning ckpts
-  dev_logs/           # domain docs and ADRs (start here for background)
+configs/            # Hydra config tree (entry point: configs/config.yaml)
+src/monowad/        # Python package — data, models, LightningModule, eval, utils
+scripts/            # thin entrypoints (train.py, eval.py, split_checkpoint.py, …)
+checkpoints/
+  MonoWAD_3D.pth            # original monolithic checkpoint (gitignored)
+  components/               # per-component files produced by split_checkpoint.py
+    backbone_neck.pth
+    wc.pth
+    diffusion.pth
+    detection_stack.pth
+    head.pth
+data/               # gitignored — KITTI tree + preprocessed HDF5/npy artifacts
+outputs/            # gitignored — Hydra timestamped run dirs, wandb, Lightning ckpts
+dev_logs/           # domain docs and ADRs (start here for background)
 ```
+
+---
+
+## Results
+
+Full writeup with per-run configs, ablations, and takeaways:
+[`dev_logs/2026-08-10-experiment-results-summary.md`](dev_logs/2026-08-10-experiment-results-summary.md).
+All numbers below are `Car AP@{0.70,0.70,0.70}` (strict) on KITTI + foggy-KITTI, run on
+2×RTX A5000; the shortcut enhancer evaluated at 1 Euler step.
+
+| Model | steps | weather | 3D-AP-mod | inference | Speed vs. original |
+|---|---|---|---|---|---|
+| Original MonoWAD (diffusion, $T{=}15$) | 15 | foggy | 19.69 | 52.74 ms / 19.0 FPS | 1.0× |
+| Original MonoWAD (diffusion, $T{=}15$) | 15 | clear | 21.12 | 52.22 ms / 19.2 FPS | 1.0× |
+| **Shortcut (best run)** | **1** | **foggy** | **19.59** | **22.31 ms / 44.8 FPS** | **2.36×** |
+| **Shortcut (best run)** | **1** | **clear** | **19.55** | **22.29 ms / 44.9 FPS** | **2.34×** |
+
+Takeaways (see the linked doc for all 4 shortcut runs and ablations):
+
+- The best shortcut run disables the distillation teacher entirely and starts ramping in
+  the detection loss from epoch 1 instead of epoch 20 — the single biggest lever found so
+  far, and it gets there in 29/50 epochs.
+- On foggy weather (what MonoWAD targets) the shortcut enhancer is competitive with the
+  original at less than half the latency; on clear weather it trails by a larger margin,
+  plausibly because training was tuned to close the foggy gap specifically.
+- Inference speed (~22 ms/frame) is stable across every shortcut configuration tried,
+  since val-time step count is fixed at 1 regardless of training-time step count.
 
 ---
 
@@ -159,8 +200,8 @@ python scripts/train.py trainer.fast_dev_run=true
 ./run.sh
 
 # Run training in the already-running container
-docker exec -w /workspace/my_implementation \
-  -e PYTHONPATH=/workspace/my_implementation/src \
+docker exec -w /workspace \
+  -e PYTHONPATH=/workspace/src \
   ai_ev python scripts/train.py \
     data.batch_size=2 data.num_workers=0 \
     trainer.max_epochs=120
@@ -185,7 +226,7 @@ wandb sync outputs/wandb/offline-run-*
 `submit_train.sh` wraps `run_hpc_job.sh` as a SLURM batch script:
 
 ```bash
-cd /truenas/home/nikolaik/ShortcutMonoWAD/my_implementation
+cd /path/to/AcceleratingMonoWadWtihShortcutDiffusion
 sbatch submit_train.sh
 # → Submitted batch job 12345
 ```
@@ -214,7 +255,7 @@ Key SLURM parameters in `submit_train.sh` (edit the file to change them):
 srun --partition=shared_a5000 --gres=gpu:2 --cpus-per-task=8 --mem=64G --time=04:00:00 --pty bash
 
 # Then from inside the allocated node:
-cd /truenas/home/nikolaik/ShortcutMonoWAD/my_implementation
+cd /path/to/AcceleratingMonoWadWtihShortcutDiffusion
 ./run_hpc_job.sh
 ```
 
@@ -388,3 +429,20 @@ dropped keys) and that the two duplicate Unet views in the original dict agree.
 | `dev_logs/docs/adr/0006-modular-core-slots-frozen-teacher.md` | ADR for the slot + sealed teacher decision |
 | `dev_logs/initial_reimplementation_details.md` | Training invocation guide, WandB setup, useful override table |
 | `dev_logs/reinplementation_plan.md` | KITTI AP eval flow, `rotate_iou.py` CUDA import notes |
+
+---
+
+## Acknowledgments
+
+This project reimplements and builds on **MonoWAD: Weather-Adaptive Diffusion Model for
+Robust Monocular 3D Object Detection**, by the VisualAIKHU lab (Korea University):
+
+> [github.com/visualaikhu/monowad](https://github.com/visualaikhu/monowad)
+
+The pretrained weather codebook, diffusion enhancer, and detection backbone/head all
+warm-start from the original authors' checkpoint. This repo's contribution is the
+shortcut/flow-matching enhancer that replaces MonoWAD's 15-step Gaussian diffusion stage
+(`src/monowad/models/diffusion/shortcut.py`), the distillation training recipe used to
+transfer it from the original diffusion enhancer, and the surrounding Hydra/Lightning
+reimplementation. Licensed under MIT, carrying forward the original repo's license (see
+[`LICENSE`](LICENSE)).
